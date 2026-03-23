@@ -726,7 +726,7 @@
 
     <div class="section-title">Procedimientos disponibles</div>
 
-    <div class="proc-card shutdown" onclick="openProcedure('shutdown')">
+    <div class="proc-card shutdown" data-action="open" data-proc="shutdown">
       <div class="proc-card-header">
         <div class="proc-icon">
           <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-6h2V7h-2v7zm0 4h2v-2h-2v2z"/></svg>
@@ -744,7 +744,7 @@
       </div>
     </div>
 
-    <div class="proc-card startup" onclick="openProcedure('startup')">
+    <div class="proc-card startup" data-action="open" data-proc="startup">
       <div class="proc-card-header">
         <div class="proc-icon">
           <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -769,7 +769,7 @@
   <div class="procedure-screen" id="procedureScreen">
 
     <div class="proc-top-bar">
-      <button class="back-btn" onclick="closeProcedure()">
+      <button class="back-btn" data-action="back">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
         Volver
       </button>
@@ -800,7 +800,7 @@
       <div class="complete-title" id="completeTitle">PROCEDIMIENTO COMPLETO</div>
       <div class="complete-desc" id="completeDesc">Verificar estado en pantalla del UPS.</div>
       <div class="status-badges" id="statusBadges"></div>
-      <button class="reset-btn" onclick="resetProcedure()">↺ Reiniciar procedimiento</button>
+      <button class="reset-btn" data-action="reset">↺ Reiniciar procedimiento</button>
     </div>
 
     <div class="spacer"></div>
@@ -953,20 +953,18 @@ function openProcedure(type) {
   currentProc = type;
   completedSteps = [];
   const proc = procedures[type];
-
   document.getElementById('procTitle').textContent = proc.title;
-  document.getElementById('homeScreen').style.display = 'none';
-  document.getElementById('procedureScreen').style.display = 'block';
-  document.getElementById('completeCard').style.display = 'none';
-
+  document.getElementById('homeScreen').style.cssText = 'display:none';
+  document.getElementById('procedureScreen').style.cssText = 'display:block';
+  document.getElementById('completeCard').style.cssText = 'display:none';
   renderSteps();
   updateProgress();
   window.scrollTo(0, 0);
 }
 
 function closeProcedure() {
-  document.getElementById('homeScreen').style.display = 'block';
-  document.getElementById('procedureScreen').style.display = 'none';
+  document.getElementById('homeScreen').style.cssText = 'display:block';
+  document.getElementById('procedureScreen').style.cssText = 'display:none';
   currentProc = null;
   completedSteps = [];
   window.scrollTo(0, 0);
@@ -981,55 +979,55 @@ function renderSteps() {
     const isDone = completedSteps.includes(i);
     const isActive = !isDone && (i === 0 || completedSteps.includes(i - 1));
     const status = isDone ? 'done' : isActive ? 'active' : 'pending';
+    const isLast = i === proc.steps.length - 1;
+
+    const tagsHtml = step.tags.map(t => '<span class="step-tag ' + t + '">' + tagLabel(t) + '</span>').join('');
+    const noteHtml = step.note
+      ? '<div class="step-note"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></svg>' + step.note + '</div>'
+      : '';
+
+    const checkSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>';
+
+    let actionBtn = '';
+    if (isActive && !isDone) {
+      actionBtn = '<button class="action-btn confirm' + (isLast ? ' complete' : '') + '" data-action="done" data-step="' + i + '">' + (isLast ? '✓ COMPLETAR PROCEDIMIENTO' : '✓ Marcar como completado') + '</button>';
+    }
+    let undoBtn = '';
+    if (isDone && i > 0 && completedSteps[completedSteps.length - 1] === i) {
+      undoBtn = '<button class="action-btn undo" data-action="undo" data-step="' + i + '">↩ Deshacer</button>';
+    }
 
     const item = document.createElement('div');
     item.className = 'step-item';
-    item.id = step-${i};
-
-    const tagsHtml = step.tags.map(t => <span class="step-tag ${t}">${tagLabel(t)}</span>).join('');
-    const noteHtml = step.note ? `
-      <div class="step-note">
-        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1s1 .45 1 1v4c0 .55-.45 1-1 1zm1-8h-2V7h2v2z"/></svg>
-        ${step.note}
-      </div>` : '';
-
-    const isLast = i === proc.steps.length - 1;
-
-    item.innerHTML = `
-      <div class="step-left">
-        <div class="step-num ${status}" onclick="toggleStep(${i})">
-          ${isDone ? <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg> : i + 1}
-        </div>
-        ${!isLast ? <div class="step-line ${isDone ? 'done' : isActive ? 'active' : ''}"></div> : ''}
-      </div>
-      <div class="step-body" onclick="toggleStep(${i})">
-        <div class="step-card ${status}">
-          <div class="step-card-header">
-            <div class="step-text">${step.text}</div>
-            <div class="step-check">
-              <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
-            </div>
-          </div>
-          ${tagsHtml ? <div class="step-tags">${tagsHtml}</div> : ''}
-          ${noteHtml}
-          ${isActive && !isDone ? `
-            <button class="action-btn confirm ${i === proc.steps.length - 1 ? 'complete' : ''}" onclick="event.stopPropagation(); markDone(${i})">
-              ${i === proc.steps.length - 1 ? '✓ COMPLETAR PROCEDIMIENTO' : '✓ Marcar como completado'}
-            </button>
-          ` : ''}
-          ${isDone && i > 0 && completedSteps[completedSteps.length - 1] === i ? `
-            <button class="action-btn undo" onclick="event.stopPropagation(); undoStep(${i})">↩ Deshacer</button>
-          ` : ''}
-        </div>
-      </div>
-    `;
+    item.id = 'step-' + i;
+    item.setAttribute('data-action', 'toggle');
+    item.setAttribute('data-step', i);
+    item.innerHTML =
+      '<div class="step-left">' +
+        '<div class="step-num ' + status + '" data-action="toggle" data-step="' + i + '">' +
+          (isDone ? checkSvg : (i + 1)) +
+        '</div>' +
+        (!isLast ? '<div class="step-line ' + (isDone ? 'done' : isActive ? 'active' : '') + '"></div>' : '') +
+      '</div>' +
+      '<div class="step-body">' +
+        '<div class="step-card ' + status + '">' +
+          '<div class="step-card-header">' +
+            '<div class="step-text">' + step.text + '</div>' +
+            '<div class="step-check"><svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>' +
+          '</div>' +
+          (tagsHtml ? '<div class="step-tags">' + tagsHtml + '</div>' : '') +
+          noteHtml +
+          actionBtn +
+          undoBtn +
+        '</div>' +
+      '</div>';
 
     container.appendChild(item);
   });
 }
 
 function tagLabel(t) {
-  const map = { panel: 'PANEL', breaker: 'BREAKER', wait: 'ESPERAR', critical: '⚠ CRÍTICO', auto: 'AUTOMÁTICO' };
+  var map = { panel: 'PANEL', breaker: 'BREAKER', wait: 'ESPERAR', critical: '⚠ CRÍTICO', auto: 'AUTOMÁTICO' };
   return map[t] || t.toUpperCase();
 }
 
@@ -1037,7 +1035,7 @@ function toggleStep(i) {
   if (completedSteps.includes(i)) {
     undoStep(i);
   } else {
-    const isActive = i === 0 || completedSteps.includes(i - 1);
+    var isActive = i === 0 || completedSteps.includes(i - 1);
     if (isActive) markDone(i);
   }
 }
@@ -1045,72 +1043,99 @@ function toggleStep(i) {
 function markDone(i) {
   if (!completedSteps.includes(i)) {
     completedSteps.push(i);
-    completedSteps.sort((a, b) => a - b);
+    completedSteps.sort(function(a, b) { return a - b; });
   }
   renderSteps();
   updateProgress();
-
-  const proc = procedures[currentProc];
+  var proc = procedures[currentProc];
   if (completedSteps.length === proc.steps.length) {
     showComplete();
   } else {
-    // Scroll to next step
-    setTimeout(() => {
-      const next = document.getElementById(step-${i + 1});
+    setTimeout(function() {
+      var next = document.getElementById('step-' + (i + 1));
       if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 100);
   }
 }
 
 function undoStep(i) {
-  completedSteps = completedSteps.filter(s => s < i);
+  completedSteps = completedSteps.filter(function(s) { return s < i; });
   renderSteps();
   updateProgress();
 }
 
 function updateProgress() {
-  const proc = procedures[currentProc];
-  const total = proc.steps.length;
-  const done = completedSteps.length;
-  const pct = Math.round((done / total) * 100);
-
+  var proc = procedures[currentProc];
+  var total = proc.steps.length;
+  var done = completedSteps.length;
+  var pct = Math.round((done / total) * 100);
   document.getElementById('progressPct').textContent = pct + '%';
-  document.getElementById('procProgressLabel').textContent = Paso ${done} de ${total};
-  const fill = document.getElementById('progressFill');
+  document.getElementById('procProgressLabel').textContent = 'Paso ' + done + ' de ' + total;
+  var fill = document.getElementById('progressFill');
   fill.style.width = pct + '%';
   if (pct === 100) fill.classList.add('done');
   else fill.classList.remove('done');
 }
 
 function showComplete() {
-  const proc = procedures[currentProc];
-  document.getElementById('stepsContainer').style.display = 'none';
-  document.getElementById('completeCard').style.display = 'block';
+  var proc = procedures[currentProc];
+  document.getElementById('stepsContainer').style.cssText = 'display:none';
+  document.getElementById('completeCard').style.cssText = 'display:block';
   document.getElementById('completeTitle').textContent = proc.completeTitle;
   document.getElementById('completeDesc').textContent = proc.completeDesc;
-
-  const badgesEl = document.getElementById('statusBadges');
-  badgesEl.innerHTML = proc.badges.map(b => `
-    <div class="status-badge">
-      <div class="badge-dot"></div>
-      <div>
-        <div class="badge-label">${b.label}</div>
-        <div class="badge-val">${b.val}</div>
-      </div>
-    </div>
-  `).join('');
-
+  var badgesEl = document.getElementById('statusBadges');
+  badgesEl.innerHTML = proc.badges.map(function(b) {
+    return '<div class="status-badge"><div class="badge-dot"></div><div><div class="badge-label">' + b.label + '</div><div class="badge-val">' + b.val + '</div></div></div>';
+  }).join('');
   document.getElementById('completeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function resetProcedure() {
   completedSteps = [];
-  document.getElementById('stepsContainer').style.display = 'block';
-  document.getElementById('completeCard').style.display = 'none';
+  document.getElementById('stepsContainer').style.cssText = 'display:block';
+  document.getElementById('completeCard').style.cssText = 'display:none';
   renderSteps();
   updateProgress();
   window.scrollTo(0, 0);
 }
+
+// EVENT DELEGATION — handles all clicks via bubbling, no inline onclick needed
+document.addEventListener('click', function(e) {
+  var el = e.target;
+  // Walk up to find the element with data-action
+  while (el && el !== document.body) {
+    var action = el.getAttribute('data-action');
+    if (action) {
+      if (action === 'open') {
+        openProcedure(el.getAttribute('data-proc'));
+        return;
+      }
+      if (action === 'back') {
+        closeProcedure();
+        return;
+      }
+      if (action === 'reset') {
+        resetProcedure();
+        return;
+      }
+      if (action === 'done') {
+        e.stopPropagation();
+        markDone(parseInt(el.getAttribute('data-step'), 10));
+        return;
+      }
+      if (action === 'undo') {
+        e.stopPropagation();
+        undoStep(parseInt(el.getAttribute('data-step'), 10));
+        return;
+      }
+      if (action === 'toggle') {
+        toggleStep(parseInt(el.getAttribute('data-step'), 10));
+        return;
+      }
+    }
+    el = el.parentElement;
+  }
+});
 </script>
 </body>
 </html>
